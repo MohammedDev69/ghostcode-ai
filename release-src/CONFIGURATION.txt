@@ -1,0 +1,102 @@
+GhostCode AI — Configuration
+============================
+
+WHERE SETTINGS LIVE
+  %LOCALAPPDATA%\GhostCodeAI\config.json
+  Logs: %LOCALAPPDATA%\GhostCodeAI\logs\ghostcode.log
+You can set GHOSTCODE_HOME to point at a different folder (development or
+portable use). The application creates folders as needed.
+
+AI PROVIDER
+  Token Harbor is the default and only permits:
+    Base URL  https://tokenharbor.ai/v1
+    Chat      POST /v1/chat/completions
+    Models    GET /v1/models
+    Model     deepseek-v4.1-flash:free
+  There is no paid fallback: any other Token Harbor model is rejected and a
+  failed free-model request is reported, never silently retried on another
+  model.
+
+  The API key is read from, in order:
+    1. TOKEN_HARBOR_API_KEY
+    2. the file named by TOKEN_HARBOR_API_KEY_FILE
+    3. %LOCALAPPDATA%\GhostCodeAI\tokenharbor.key
+    4. <repo>\.secrets\tokenharbor.key  (git-ignored developer path)
+  The key is never written to config.json, logs, or error messages. Do not
+  put it in this folder or in source control.
+
+  For custom OpenAI-compatible providers:
+    Base URL examples:
+      OpenAI       https://api.openai.com/v1
+      OpenRouter   https://openrouter.ai/api/v1
+                   optional header: HTTP-Referer: https://your.site
+      Groq         https://api.groq.com/openai/v1
+      DeepSeek     https://api.deepseek.com/v1
+      LM Studio    http://127.0.0.1:1234/v1   (API key can be empty)
+      Ollama       http://127.0.0.1:11434/v1  (API key can be empty)
+    Enter the model your account allows. Custom-provider keys use DPAPI.
+
+  "Test API connection" sends one small request and does not change the
+  running agent or save settings.
+
+GENERATION
+  System prompt      Default enforces code-only output.
+  Temperature        0.0 – 2.0 (default 0.7).
+  Maximum tokens     1 – 200,000 (default 1024, sent as max_tokens).
+  Request timeout    1 – 600 seconds.
+  Extraction         Auto / largest block / all blocks / raw.
+
+  Multi-file replies are expected as one fenced block per file, with the path
+  as the fence language tag. Auto keeps "=== path ===" markers.
+
+KEYBOARD
+  Global hotkey        default CTRL+SHIFT+G
+  Cancel hotkey        default CTRL+SHIFT+X
+  Input mode           keyboard / clipboard / selection
+  Capture limit        100 – 1,000,000 characters (in memory only)
+
+PRIVACY
+  Enable notifications        GhostCode desktop cards (default) or Windows system toasts.
+  Show capture notification   Yellow tray is always shown regardless.
+  Password-field detection    UI Automation IsPassword check while listening.
+  Disable keyboard capture     Forces clipboard mode.
+  Clear session / result       Immediate in-memory deletion.
+
+NOTIFICATIONS
+  By default GhostCode renders its own non-activating cards above the taskbar,
+  so they remain visible when Windows notifications are disabled, Focus Assist
+  is active, or the app's AUMID is not registered. Enable/disable them under
+  General, and use "Show test notification" to verify on this PC.
+  A checkbox can switch to Windows system notifications; those depend on
+  Windows per-app settings and may be suppressed.
+
+ADVANCED
+  Log level, retry attempts (0–5), network timeout, debug logs.
+  Troubleshooting: Settings -> Advanced -> Open log file.
+
+TOKEN HARBOR ERRORS
+  401/403  invalid/revoked/missing key; no retry.
+  402      free quota exhausted; clear message; no automatic retry.
+  429      rate limit/free quota; clear message; no automatic retry.
+  5xx      bounded exponential-backoff retry.
+  usage.total_tokens is displayed when present.
+
+SECURITY NOTES
+  * No telemetry; requests go only to the configured provider (Token Harbor
+    by default).
+  * Token Harbor key is never written to config.json.
+  * Custom-provider keys are DPAPI-encrypted for the current Windows user.
+  * Logs pass through a secret filter; captured input is never logged.
+  * Generated code is never executed.
+  * All data is per-user; no administrator rights are ever requested.
+
+CONFIG.JSON SAFETY
+  Corrupt configuration sections are reset with a warning and the file is
+  quarantined as config.corrupt-*.json. A Token Harbor key found in the file
+  is discarded; restore it via the environment or secret file.
+
+MANUAL STARTUP REMOVAL
+  If the app cannot start, remove this HKCU value manually with regedit:
+    HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
+    value name: GhostCodeAI
+  This is current-user only; no HKLM entry is ever created.

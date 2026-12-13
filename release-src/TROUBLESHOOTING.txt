@@ -1,0 +1,107 @@
+GhostCode AI — Troubleshooting
+==============================
+
+THE APP DOES NOTHING ON LAUNCH
+  * Check the notification area overflow (^) for the ghost icon.
+  * Start it with:  GhostCodeAI.exe --settings
+  * Run diagnostics: GhostCodeAI.exe --selftest
+    The report is written to %LOCALAPPDATA%\GhostCodeAI\selftest.json.
+  * Check %LOCALAPPDATA%\GhostCodeAI\logs\ghostcode.log.
+  * A second instance does not start a second process; it asks the running
+    instance to show Settings. Use --shutdown to stop the running one.
+
+HOTKEY DOES NOT WORK
+  * Another application may own CTRL+SHIFT+G. Open Settings -> Keyboard,
+    choose another combination, and save; the error message tells you if the
+    combination is taken.
+  * Hotkeys are registered per session. If registration failed at startup the
+    app still works from the tray menu.
+  * Clipboard input mode works without the keyboard hook and is unaffected by
+    hotkey conflicts for capture (the hotkey itself is still needed).
+
+CAPTURE MISSES CHARACTERS OR DOES NOTHING
+  * The tray must be yellow; capture never runs while idle/processing.
+  * If the foreground app runs elevated (as Administrator), Windows blocks
+    low-level hooks from a standard-user process. GhostCode AI will not
+    elevate — use clipboard input mode instead.
+  * IME composition (Chinese/Japanese/Korean) is not reconstructed by a
+    low-level hook. Use clipboard input.
+  * Some games with raw input or anti-cheat software block hooks. Use
+    clipboard input.
+  * The session ends automatically if a password field is detected; the
+    buffer is discarded.
+
+PASSWORD FIELD DETECTION
+  Windows UI Automation IsPassword is best-effort. Custom controls may not
+  expose it, and detection happens shortly after listening starts. For
+  password managers or sensitive forms, enable Privacy -> Disable keyboard
+  capture and use the clipboard, or paste into a normal editor first.
+
+NOTIFICATIONS DO NOT SHOW
+  GhostCode's default cards are drawn by the app above the taskbar and do not
+  depend on Windows notification settings. Use Settings -> General ->
+  "Show test notification" to verify. If cards are disabled, enable
+  notifications. If you selected "Use Windows system notifications", Windows
+  per-app settings / Focus Assist / missing app registration can suppress
+  them; switch back to GhostCode cards. The tray colour is always authoritative.
+
+CLIPBOARD ERRORS
+  Another program can lock the clipboard briefly. GhostCode AI retries, and on
+  failure the generated code is kept in memory: use tray -> Copy Last Result.
+  The clipboard is never overwritten with an empty or failed response.
+
+API CONNECTION / HTTP ERRORS
+  * 401/403  key is invalid, revoked, or missing. For Token Harbor, set
+             TOKEN_HARBOR_API_KEY or check %LOCALAPPDATA%\GhostCodeAI\
+             tokenharbor.key. No automatic retry.
+  * 402      free quota exhausted. Shown clearly and NOT retried in a loop.
+             Wait for the quota to reset; manual Retry is available.
+  * 429      rate limit / free quota. Shown clearly and NOT retried in a loop.
+  * 5xx      server error; retried with bounded exponential backoff according
+             to Settings -> Advanced -> Retry attempts.
+  * 404      base URL is missing /v1 or the endpoint; Token Harbor must use
+             https://tokenharbor.ai/v1.
+  * 400      wrong model or a request the provider rejects. Token Harbor only
+             accepts deepseek-v4.1-flash:free; paid fallback is disabled.
+  * Timeout  check the connection or raise Request timeout in Settings.
+  * The tray turns red with a concise message; the original request is kept
+    for Retry. Keys are redacted from errors and logs.
+
+TOKEN HARBOR KEY NOT FOUND
+  The Settings -> AI Provider page shows the exact key source. Create
+  %LOCALAPPDATA%\GhostCodeAI\tokenharbor.key containing only the key, or set
+  TOKEN_HARBOR_API_KEY. Do not put the key in the app folder, config.json, or
+  source control. If you use GHOSTCODE_HOME, put the key in that profile or
+  set TOKEN_HARBOR_API_KEY_FILE.
+
+MODEL RETURNS PROSE INSTEAD OF CODE
+  Keep the default system prompt, or tighten it in Settings -> Generation.
+  Extraction strategies in the same page control what gets copied. Use Auto
+  for a single result, or All blocks with file markers for multi-file output.
+
+WINDOWS STARTUP
+  The app writes only HKCU\...\CurrentVersion\Run\GhostCodeAI. Toggle it off in
+  Settings. If the EXE is moved, launch it once with the option enabled so the
+  path is refreshed.
+  Manual removal: delete that HKCU value (no HKLM entry exists).
+
+ANTIVIRUS / SMARTSCREEN
+  Unsigned PyInstaller executables are sometimes flagged heuristically. The
+  complete source and reproducible build scripts are included. You can build
+  the EXE yourself with build\build.ps1.
+
+BINARY REQUESTS
+  One-file EXE extracts to %TEMP%\ _MEIxxxx at launch. Startup can take a few
+  seconds. The one-folder build starts faster.
+
+ADMINISTRATOR PRIVILEGES
+  GhostCode AI embeds an asInvoker manifest, writes only HKCU and
+  %LOCALAPPDATA%, and never calls ShellExecute "runas". No operation should
+  prompt for UAC. If a tool claims otherwise, verify the EXE manifest with
+  build\verify_exe.py.
+
+RESET EVERYTHING
+  Exit the app, delete %LOCALAPPDATA%\GhostCodeAI, and start again. The Token
+  Harbor base URL and free model are restored by default; re-create the local
+  tokenharbor.key or environment variable. Disable startup first if you do not
+  want the app to relaunch at sign-in.
