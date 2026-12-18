@@ -41,13 +41,14 @@ No Docker, database, Electron, Node.js, or Windows service is used.
 
 ## Quick start (release)
 
-1. Copy `GhostCodeAI.exe` to a folder you control, for example:
+1. Download `GhostCodeAI.exe` from [Releases](https://github.com/MohammedDev69/ghostcode-ai/releases/latest)
+   and put it in a folder you control, for example:
    `%LOCALAPPDATA%\Programs\GhostCodeAI\GhostCodeAI.exe`
 2. Provide your Token Harbor key **without putting it in the repo**:
    - set `TOKEN_HARBOR_API_KEY`, **or**
    - create `%LOCALAPPDATA%\GhostCodeAI\tokenharbor.key` containing only the key.
 3. Double-click the EXE. A ghost icon appears in the notification area (green = idle).
-4. Right-click the tray icon → **Open Settings → AI Provider**. The base URL and free model are already set; click **Test API connection**.
+4. Right-click the tray icon → **Open Settings → AI Provider**. The base URL and free model are already set; click **Check models**, then **Test API connection**.
 5. Save. Press **CTRL + SHIFT + G**, type a request in any application, press **CTRL + SHIFT + G** again.
 6. When the tray turns green again, paste with **CTRL + V**.
 
