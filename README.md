@@ -9,7 +9,10 @@ GhostCode AI is a code generator and clipboard utility. It never executes genera
 ## Highlights
 
 - **Tray-first** — runs silently with no main window. Settings are optional.
-- **Session-only keyboard capture** — a low-level hook exists only while the tray is yellow, never in the background.
+- **Session result history** — the tray keeps the last 10 generated results in memory so you can re-copy an earlier one.
+- **Clipboard preview** — optional confirmation before clipboard/selected text is sent.
+- **Model health check** — verify the configured model is listed by the provider without spending a chat request.
+- **Notification controls** — duration, optional sound, and built-in test.
 - **Code-only prompting** — a configurable system prompt plus safe Markdown-fence extraction.
 - **Token Harbor free model by default** — preconfigured for `https://tokenharbor.ai/v1` and `deepseek-v4.1-flash:free`, with no paid fallback.
 - **Provider-agnostic under the hood** — other OpenAI-compatible endpoints remain available for custom configurations.
@@ -121,6 +124,20 @@ Configure in **Settings → Keyboard**.
 - If the clipboard does not change, it reports “No selected text” instead of sending stale content.
 
 ---
+
+## Clipboard preview, history and model check
+
+- **Clipboard/Selected Text preview** (Settings → General): before sending clipboard
+  text, GhostCode shows the exact text and character count. Nothing is sent until
+  you press **Send**. Disable the checkbox if you prefer the old immediate flow.
+- **Recent Results** (tray menu): the last 10 generated results are kept in memory
+  for the current run. Copy any earlier result; the history is cleared on exit or
+  from Settings → Privacy → **Clear result history**. It is never written to disk.
+- **Check models** (Settings → AI Provider): calls `GET /models` without a chat
+  request and confirms the configured model is available. For Token Harbor it
+  specifically checks `deepseek-v4.1-flash:free`.
+- **Notification duration/sound** (Settings → General): choose 2–20 seconds and an
+  optional beep for the built-in cards; **Show test notification** verifies.
 
 ## AI provider configuration
 
@@ -274,7 +291,7 @@ Manual build command equivalent:
 ## Testing
 
 ```powershell
-# Unit/integration tests: 220+ tests, no desktop interaction
+# Unit/integration tests: 230+ tests, no desktop interaction
 .\.venv\Scripts\python.exe -m pytest -q
 
 # Real Windows hotkey/capture/clipboard flow against a local mock API

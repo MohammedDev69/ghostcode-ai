@@ -76,6 +76,8 @@ def test_clipboard_set_retries_when_empty_fails(monkeypatch):
         calls.append(1)
         return 0
 
+    monkeypatch.setattr(native_api.user32, "OpenClipboard", lambda *args: 1)
+    monkeypatch.setattr(native_api.user32, "CloseClipboard", lambda *args: 1)
     monkeypatch.setattr(native_api.user32, "EmptyClipboard", fake_empty)
     with pytest.raises(ClipboardError):
         manager.set_text("data")

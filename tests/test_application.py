@@ -60,6 +60,38 @@ def test_tray_menu_reflects_states(qapp, monkeypatch):
         tray.hide()
 
 
+def test_tray_recent_results_menu(qapp, monkeypatch):
+    monkeypatch.setattr(TrayManager, "is_available", lambda self: True)
+    tray = TrayManager()
+    copied = []
+    tray.copy_history.connect(copied.append)
+    try:
+        tray.update(
+            {
+                "state": "idle",
+                "model": "m",
+                "input_mode": "keyboard",
+                "hotkey": "CTRL+SHIFT+G",
+                "has_result": True,
+                "has_input": False,
+                "capture_length": 0,
+                "result_history": [
+                    {"index": 0, "time": "12:00:00", "characters": 22, "preview": "print('hi')", "source": "keyboard", "usage": 10},
+                    {"index": 1, "time": "11:59:00", "characters": 10, "preview": "old", "source": "keyboard", "usage": None},
+                ],
+            }
+        )
+        actions = tray.history_menu.actions()
+        assert len(actions) == 2
+        actions[0].trigger()
+        assert copied == [0]
+        tray.update({**tray._snapshot, "result_history": []})
+        assert len(tray.history_menu.actions()) == 1
+        assert tray.history_menu.actions()[0].isEnabled() is False
+    finally:
+        tray.hide()
+
+
 def test_application_wires_without_showing_windows(qapp, tmp_path, monkeypatch):
     bundle = make_bundle(tmp_path)
     controller = bundle.controller

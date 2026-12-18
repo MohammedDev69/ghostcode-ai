@@ -60,9 +60,21 @@ NOTIFICATIONS
 -------------
 GhostCode shows its own notification cards above the taskbar by default, so
 they work even when Windows notifications are disabled or Focus Assist is on.
-Settings -> General has "Show test notification" and an option to use Windows
-system notifications instead. System toasts depend on Windows per-app
-notification settings and app registration; the built-in cards do not.
+Settings -> General sets the card duration (2-20 seconds), optional sound,
+"Show test notification", and an option to use Windows system notifications
+instead. System toasts depend on Windows per-app settings and app registration.
+
+RESULT HISTORY / PREVIEW
+------------------------
+The tray's Recent Results submenu keeps the last 10 generated results in memory
+for this session; copy any of them. Settings -> General can require a preview
+before clipboard or selected text is sent. Nothing is sent until you press Send.
+History is cleared on exit or from Privacy -> Clear result history.
+
+MODEL CHECK
+-----------
+Settings -> AI Provider -> Check models calls GET /v1/models without spending a
+chat request and verifies that the free Token Harbor model is listed.
 
 TOKEN HARBOR QUOTA
 ------------------

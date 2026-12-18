@@ -6,7 +6,7 @@ import httpx
 
 from config.config_manager import GenerationSettings, ProviderSettings
 from core.ai_client import AIClient
-from core.worker import AIRequest, AIRequestWorker
+from core.worker import AIRequest, AIRequestWorker, ModelListWorker
 
 
 def _provider(**overrides) -> ProviderSettings:
@@ -91,4 +91,28 @@ def test_worker_cancel_before_start(qapp):
     assert successes == []
     assert failures[0][0] == "cancelled"
     assert called == []
+    worker.deleteLater()
+
+
+def test_model_list_worker_success(qapp):
+    def handler(request):
+        assert request.method == "GET"
+        return httpx.Response(200, json={"data": [{"id": "m"}, {"id": "deepseek-v4.1-flash:free"}]})
+
+    worker = ModelListWorker(_provider(), client=AIClient(transport=httpx.MockTransport(handler)))
+    results: list[object] = []
+    errors: list[str] = []
+    worker.models_ready.connect(lambda models: results.append(models))
+    worker.failed.connect(errors.append)
+    worker.start()
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        if worker.isFinished() and (results or errors):
+            break
+        time.sleep(0.01)
+    qapp.processEvents()
+    worker.wait(2000)
+    assert errors == []
+    assert results == [["m", "deepseek-v4.1-flash:free"]]
     worker.deleteLater()

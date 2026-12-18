@@ -13,6 +13,7 @@ import logging
 from PySide6.QtCore import QObject, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QGraphicsDropShadowEffect,
     QHBoxLayout,
@@ -36,7 +37,7 @@ _ACCENTS = {
 class Toast(QWidget):
     dismissed = Signal(object)
 
-    def __init__(self, title: str, message: str, level: str = "info", parent=None) -> None:
+    def __init__(self, title: str, message: str, level: str = "info", parent=None, duration_ms: int = 6500) -> None:
         super().__init__(parent)
         self.setObjectName("Toast")
         self.setWindowTitle("GhostCode AI notification")
@@ -96,7 +97,7 @@ class Toast(QWidget):
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self.close)
-        self._auto_close_ms = 6500
+        self._auto_close_ms = max(1500, int(duration_ms))
 
     def show_toast(self) -> None:
         self.adjustSize()
@@ -134,7 +135,15 @@ class ToastManager(QObject):
     def active(self) -> int:
         return len(self._toasts)
 
-    def show(self, title: str, message: str, level: str = "info") -> None:
+    def show(
+        self,
+        title: str,
+        message: str,
+        level: str = "info",
+        *,
+        duration_ms: int = 6500,
+        sound: bool = False,
+    ) -> None:
         if len(self._toasts) >= 3:
             oldest = self._toasts.pop(0)
             try:
@@ -143,10 +152,12 @@ class ToastManager(QObject):
                 pass
             oldest.close()
             oldest.deleteLater()
-        toast = Toast(title, message, level)
+        toast = Toast(title, message, level, duration_ms=duration_ms)
         toast.dismissed.connect(self._remove)
         self._toasts.append(toast)
         toast.show_toast()
+        if sound:
+            QApplication.beep()
         self._reposition()
         log.info("Desktop notification shown (%s)", level)
 

@@ -50,6 +50,19 @@ CLIPBOARD ERRORS
   failure the generated code is kept in memory: use tray -> Copy Last Result.
   The clipboard is never overwritten with an empty or failed response.
 
+CLIPBOARD PREVIEW / RECENT RESULTS
+  * If pressing the hotkey in Clipboard/Selected Text mode opens a preview and
+    nothing is sent, press Send. Cancel leaves the text unsent.
+  * Turn off "Ask before sending clipboard or selected text" in General to
+    restore immediate sending.
+  * Tray -> Recent Results keeps the last 10 generated results in memory only;
+    it is cleared on exit or via Privacy -> Clear result history.
+
+MODEL CHECK
+  Settings -> AI Provider -> Check models calls GET /models. For Token Harbor,
+  deepseek-v4.1-flash:free must be listed. If the key/quota is invalid, the
+  check reports it without sending a chat request.
+
 API CONNECTION / HTTP ERRORS
   * 401/403  key is invalid, revoked, or missing. For Token Harbor, set
              TOKEN_HARBOR_API_KEY or check %LOCALAPPDATA%\GhostCodeAI\

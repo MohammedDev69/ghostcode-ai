@@ -90,3 +90,48 @@ class AIRequestWorker(QThread):
         else:
             if not self._cancel.is_set():
                 self.succeeded.emit(text, provider.last_usage)
+
+
+class ModelListWorker(QThread):
+    """Fetch /models without sending a chat request."""
+
+    models_ready = Signal(object)
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        provider: ProviderSettings,
+        *,
+        timeout: float = 30.0,
+        client: AIClient | None = None,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.provider = provider
+        self.timeout = timeout
+        self._client = client
+
+    def run(self) -> None:  # pragma: no cover - exercised through worker tests
+        settings = self.provider
+        key = settings.api_key
+        try:
+            if is_tokenharbor(settings):
+                resolved = resolve_tokenharbor_key()
+                if not resolved.available:
+                    self.failed.emit(
+                        f"Token Harbor API key not found. Set {TOKEN_HARBOR_ENV_VAR} or create "
+                        f"%LOCALAPPDATA%\\GhostCodeAI\\{TOKEN_HARBOR_SECRET_NAME}."
+                    )
+                    return
+                settings = settings.model_copy(update={"api_key": resolved.key})
+                key = resolved.key
+            provider = create_provider(settings)
+            client = self._client or AIClient()
+            models = asyncio.run(client.list_models(provider, timeout=self.timeout))
+        except AIProviderError as exc:
+            self.failed.emit(PrivacyManager.redact(exc.message, key))
+        except Exception:
+            log.exception("Could not list provider models")
+            self.failed.emit("Could not retrieve the model list.")
+        else:
+            self.models_ready.emit(models)

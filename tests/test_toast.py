@@ -8,19 +8,29 @@ from ui.toast import Toast, ToastManager
 def test_toast_manager_shows_and_dismisses(qapp):
     manager = ToastManager()
     try:
-        manager.show("GhostCode AI — Test", "Notifications work.", "success")
+        manager.show("GhostCode AI - Test", "Notifications work.", "success")
         qapp.processEvents()
         assert manager.active == 1
         toast = manager._toasts[0]
         assert isinstance(toast, Toast)
         assert toast.isVisible()
-        assert toast.title_label.text() == "GhostCode AI — Test"
+        assert toast.title_label.text() == "GhostCode AI - Test"
         assert "Notifications work." in toast.message_label.text()
         assert toast.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus
         assert toast.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
         toast.close()
         qapp.processEvents()
         assert manager.active == 0
+    finally:
+        manager.close_all()
+
+
+def test_toast_manager_uses_configured_duration(qapp):
+    manager = ToastManager()
+    try:
+        manager.show("Title", "Message", "info", duration_ms=3000)
+        qapp.processEvents()
+        assert manager._toasts[0]._auto_close_ms == 3000
     finally:
         manager.close_all()
 

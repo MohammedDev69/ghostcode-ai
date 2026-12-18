@@ -11,6 +11,7 @@ from config.config_manager import ConfigManager
 from config.defaults import APP_NAME
 from core.logging_setup import configure_logging
 from ui.icons import about_text, app_icon
+from ui.preview_dialog import ClipboardPreviewDialog
 from ui.settings_window import SettingsWindow
 from ui.toast import ToastManager
 from ui.tray_manager import TrayManager
@@ -33,6 +34,7 @@ class Application:
         self._status: StatusWindow | None = None
         self._toasts = ToastManager()
         self._quitting = False
+        self._controller.set_input_preview_callback(self._preview_input)
 
         self.tray = TrayManager()
         self.tray.open_settings.connect(self.open_settings)
@@ -41,6 +43,7 @@ class Application:
         self.tray.cancel_session.connect(self._controller.cancel)
         self.tray.retry_last.connect(self._controller.retry)
         self.tray.copy_last.connect(self._controller.copy_last_result)
+        self.tray.copy_history.connect(self._controller.copy_result_at)
         self.tray.test_connection.connect(self._test_connection)
         self.tray.about.connect(self.show_about)
         self.tray.exit_requested.connect(self.request_quit)
@@ -79,6 +82,13 @@ class Application:
             self._controller.cancel()
         settings = self._ensure_settings()
         settings.show_window()
+
+    def _preview_input(self, text: str, source: str) -> bool:
+        from PySide6.QtWidgets import QDialog
+
+        parent = self._settings if self._settings and self._settings.isVisible() else None
+        dialog = ClipboardPreviewDialog(text, source, parent)
+        return dialog.exec() == QDialog.DialogCode.Accepted
 
     def _ensure_settings(self) -> SettingsWindow:
         if self._settings is None:
@@ -119,13 +129,18 @@ class Application:
             self._status.update_snapshot(snapshot)
 
     def _show_notification(self, title: str, message: str, level: str = "info") -> None:
-        if (
-            self._controller.config.general.use_system_notifications
-            and self.tray.is_available()
-        ):
-            self.tray.show_notification(title, message, level)
+        general = self._controller.config.general
+        duration_ms = max(1000, int(general.notification_duration_seconds * 1000))
+        if general.use_system_notifications and self.tray.is_available():
+            self.tray.show_notification(title, message, level, duration_ms)
         else:
-            self._toasts.show(title, message, level)
+            self._toasts.show(
+                title,
+                message,
+                level,
+                duration_ms=duration_ms,
+                sound=general.notification_sound,
+            )
 
     def _on_hotkey_problem(self, message: str) -> None:
         log.warning("Hotkey problem: %s", message)

@@ -150,6 +150,36 @@ def test_settings_window_disables_key_for_tokenharbor(tmp_path):
         bundle.controller.shutdown()
 
 
+def test_settings_notification_preferences_roundtrip(window_bundle, tmp_path):
+    window = SettingsWindow(window_bundle.controller, tmp_path)
+    try:
+        window.notification_duration.setValue(9)
+        window.notification_sound.setChecked(True)
+        window.confirm_clipboard.setChecked(False)
+        config = window._collect()
+        assert config.general.notification_duration_seconds == 9
+        assert config.general.notification_sound is True
+        assert config.general.confirm_clipboard_input is False
+    finally:
+        window.shutdown()
+        window.hide()
+
+
+def test_clipboard_preview_dialog_renders_and_accepts(qapp):
+    from PySide6.QtWidgets import QDialog
+
+    from ui.preview_dialog import ClipboardPreviewDialog
+
+    dialog = ClipboardPreviewDialog("print('hi')", "clipboard")
+    try:
+        assert "print('hi')" in dialog.preview.toPlainText()
+        assert "characters" in dialog.details.text()
+        dialog.accept()
+        assert dialog.result() == QDialog.DialogCode.Accepted
+    finally:
+        dialog.close()
+
+
 def test_status_window_reflects_states(qapp):
     window = StatusWindow()
     try:

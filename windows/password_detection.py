@@ -125,12 +125,12 @@ class FocusedElementProbe:
             except Exception:
                 pass
             self._automation = None
-        if self._com_initialised:
-            try:
-                ole32.CoUninitialize()
-            except Exception:
-                pass
-            self._com_initialised = False
+        # Deliberately do not call CoUninitialize here.  UI Automation can
+        # disconnect its RPC proxies asynchronously; uninitialising the
+        # apartment immediately after Release caused intermittent Windows
+        # RPC_E_DISCONNECTED fatal exceptions/hangs under Python ctypes.  The
+        # apartment is process/thread-scoped and is reclaimed by Windows.
+        self._com_initialised = False
 
     def check(self) -> bool | None:
         """True if a password control has focus, False if not, None if unknown."""

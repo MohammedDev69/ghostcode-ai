@@ -55,6 +55,9 @@ class GeneralSettings(_Section):
     # Self-rendered cards work even when Windows toasts are suppressed or the
     # app's AUMID is not registered. Users can opt into native toasts.
     use_system_notifications: bool = False
+    notification_duration_seconds: int = Field(default=6, ge=2, le=20)
+    notification_sound: bool = False
+    confirm_clipboard_input: bool = True
     minimize_to_tray: bool = True
     close_to_tray: bool = True
 

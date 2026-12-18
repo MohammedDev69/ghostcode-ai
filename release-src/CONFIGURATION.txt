@@ -13,9 +13,10 @@ AI PROVIDER
     Chat      POST /v1/chat/completions
     Models    GET /v1/models
     Model     deepseek-v4.1-flash:free
-  There is no paid fallback: any other Token Harbor model is rejected and a
-  failed free-model request is reported, never silently retried on another
-  model.
+  "Check models" calls GET /v1/models and verifies the configured model without
+  sending a chat request. There is no paid fallback: any other Token Harbor
+  model is rejected and a failed free-model request is reported, never silently
+  retried on another model.
 
   The API key is read from, in order:
     1. TOKEN_HARBOR_API_KEY
@@ -57,10 +58,14 @@ KEYBOARD
 
 PRIVACY
   Enable notifications        GhostCode desktop cards (default) or Windows system toasts.
+  Notification duration       Built-in cards stay visible 2-20 seconds.
+  Notification sound          Optional beep for built-in cards.
+  Ask before sending clipboard/selected text.
   Show capture notification   Yellow tray is always shown regardless.
   Password-field detection    UI Automation IsPassword check while listening.
   Disable keyboard capture     Forces clipboard mode.
   Clear session / result       Immediate in-memory deletion.
+  Clear result history        Remove the last-10 session results from memory.
 
 NOTIFICATIONS
   By default GhostCode renders its own non-activating cards above the taskbar,

@@ -293,6 +293,47 @@ def test_copy_and_clear_actions(bundle_factory):
     assert controller.state is AppState.IDLE
 
 
+def test_session_result_history_is_bounded_and_copyable(bundle_factory):
+    bundle = bundle_factory()
+    controller = bundle.controller
+    controller.start()
+    for index in range(12):
+        controller.start_listening()
+        bundle.capture.buffer.append(f"request {index}")
+        controller.process_input()
+        bundle.workers[-1].succeed(f"code_{index}")
+    history = controller.result_history
+    assert len(history) == 10
+    assert history[0].code == "code_11"
+    assert history[-1].code == "code_2"
+    snapshot = controller.status_snapshot()
+    assert len(snapshot["result_history"]) == 10
+    assert snapshot["result_history"][0]["characters"] == len("code_11")
+    controller.copy_result_at(0)
+    assert bundle.clipboard.text == "code_11"
+    controller.clear_result_history()
+    assert controller.result_history == []
+    assert controller.status_snapshot()["result_history"] == []
+
+
+def test_clipboard_preview_can_cancel_before_sending(bundle_factory):
+    bundle = bundle_factory(config=default_test_config(keyboard__input_mode="clipboard"), clipboard_text="sensitive text")
+    controller = bundle.controller
+    controller.start()
+    seen = []
+    controller.set_input_preview_callback(lambda text, source: seen.append((text, source)) or False)
+    controller.toggle()
+    assert seen == [("sensitive text", "clipboard")]
+    assert bundle.workers == []
+    assert controller.state is AppState.IDLE
+    assert any("not sent" in item[1].lower() for item in bundle.notifications)
+
+    controller.set_input_preview_callback(lambda text, source: True)
+    controller.toggle()
+    assert controller.state is AppState.PROCESSING
+    assert bundle.workers[0].request.user_text == "sensitive text"
+
+
 def test_update_config_persists_and_reloads_hotkeys(bundle_factory):
     bundle = bundle_factory()
     controller = bundle.controller

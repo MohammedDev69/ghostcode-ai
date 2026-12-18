@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import dataclass
 from typing import Callable
 
 from PySide6.QtCore import QObject, Signal
@@ -29,6 +30,14 @@ from windows.password_detection import PasswordWatch
 log = logging.getLogger(__name__)
 
 WorkerFactory = Callable[[AIRequest], object]
+
+
+@dataclass(frozen=True)
+class ResultEntry:
+    code: str
+    source: str
+    usage: int | None
+    created_at: str
 
 
 class ApplicationController(QObject):
@@ -83,6 +92,8 @@ class ApplicationController(QObject):
         self._last_source = ""
         self._last_result = ""
         self._last_usage: int | None = None
+        self._result_history: list[ResultEntry] = []
+        self._preview_callback: Callable[[str, str], bool] | None = None
         self._last_error = ""
         self._last_error_retryable = False
         self._hotkey_error = ""
@@ -104,6 +115,13 @@ class ApplicationController(QObject):
     @property
     def last_result(self) -> str:
         return self._last_result
+
+    @property
+    def result_history(self) -> list[ResultEntry]:
+        return list(reversed(self._result_history))
+
+    def set_input_preview_callback(self, callback: Callable[[str, str], bool] | None) -> None:
+        self._preview_callback = callback
 
     @property
     def last_error(self) -> str:
@@ -136,6 +154,17 @@ class ApplicationController(QObject):
             "has_result": bool(self._last_result),
             "result_preview": self._last_result[:4000],
             "last_usage": self._last_usage,
+            "result_history": [
+                {
+                    "index": index,
+                    "preview": entry.code[:100].replace("\n", " "),
+                    "characters": len(entry.code),
+                    "source": entry.source,
+                    "time": entry.created_at,
+                    "usage": entry.usage,
+                }
+                for index, entry in enumerate(reversed(self._result_history))
+            ],
             "last_error": self._last_error,
             "has_input": bool(self._last_input),
             "capture_length": len(self._capture.buffer) if self._capture else 0,
@@ -367,6 +396,19 @@ class ApplicationController(QObject):
                 source=mode,
             )
             return
+        if self._config.general.confirm_clipboard_input and self._preview_callback is not None:
+            try:
+                proceed = bool(self._preview_callback(text, mode))
+            except Exception:
+                log.exception("Input preview failed")
+                proceed = False
+            if not proceed:
+                self._notify(
+                    "GhostCode AI - Input cancelled",
+                    "The clipboard text was not sent.",
+                    "warning",
+                )
+                return
         self._start_processing(text, mode)
 
     def _start_processing(self, text: str, source: str) -> None:
@@ -452,6 +494,15 @@ class ApplicationController(QObject):
             return
         self._last_result = code
         self._last_usage = usage if isinstance(usage, int) and not isinstance(usage, bool) else None
+        self._result_history.append(
+            ResultEntry(
+                code=code,
+                source=self._last_source,
+                usage=self._last_usage,
+                created_at=time.strftime("%H:%M:%S"),
+            )
+        )
+        del self._result_history[:-10]
         self.result_ready.emit(code)
         try:
             self._clipboard.set_text(code)
@@ -568,13 +619,34 @@ class ApplicationController(QObject):
         try:
             self._clipboard.set_text(self._last_result)
         except ClipboardError as exc:
-            self._notify("GhostCode AI — Clipboard", str(exc), "error")
+            self._notify("GhostCode AI - Clipboard", str(exc), "error")
             return
         self._notify(
-            "GhostCode AI — Copied",
+            "GhostCode AI - Copied",
             f"{len(self._last_result)} characters are on the clipboard.",
             "success",
         )
+
+    def copy_result_at(self, index: int) -> None:
+        history = self.result_history
+        if index < 0 or index >= len(history):
+            self._notify("GhostCode AI", "That result is no longer in this session.", "info")
+            return
+        entry = history[index]
+        try:
+            self._clipboard.set_text(entry.code)
+        except ClipboardError as exc:
+            self._notify("GhostCode AI - Clipboard", str(exc), "error")
+            return
+        self._notify(
+            "GhostCode AI - Copied",
+            f"{len(entry.code)} characters from {entry.created_at} are on the clipboard.",
+            "success",
+        )
+
+    def clear_result_history(self) -> None:
+        self._result_history.clear()
+        self.status_changed.emit()
 
     def clear_session(self) -> None:
         if self.state is AppState.LISTENING:
@@ -593,7 +665,6 @@ class ApplicationController(QObject):
         self._last_usage = None
         self.result_cleared.emit()
         self.status_changed.emit()
-
     # ------------------------------------------------------------------ config
     def update_config(self, new_config: AppConfig, *, persist: bool = True) -> None:
         old = self._config

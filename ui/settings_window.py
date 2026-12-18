@@ -48,12 +48,13 @@ from config.defaults import (
     EXTRACTION_STRATEGIES,
     LOG_LEVELS,
     TOKEN_HARBOR_HOST,
+    TOKEN_HARBOR_MODEL,
 )
 from core.code_extractor import extract_code
 from core.hotkey_manager import HotkeyRegisterError
 from core.hotkey_spec import HotkeyFormatError, normalize_hotkey, parse_hotkey
 from core.secrets import resolve_tokenharbor_key
-from core.worker import AIRequest, AIRequestWorker
+from core.worker import AIRequest, AIRequestWorker, ModelListWorker
 from ui.styles import (
     MUTED,
     STATE_CHIP_COLORS,
@@ -115,6 +116,7 @@ class SettingsWindow(QDialog):
         self._controller = controller
         self._data_dir = Path(data_dir)
         self._test_worker: AIRequestWorker | None = None
+        self._model_worker: ModelListWorker | None = None
         self._populating = False
         self._form_error = ""
 
@@ -294,6 +296,19 @@ class SettingsWindow(QDialog):
             self.close_tray,
         ):
             card_layout.addWidget(widget)
+
+        duration_row = QHBoxLayout()
+        duration_row.addWidget(QLabel("Notification duration"))
+        self.notification_duration = QSpinBox()
+        self.notification_duration.setRange(2, 20)
+        self.notification_duration.setSuffix(" s")
+        duration_row.addWidget(self.notification_duration)
+        self.notification_sound = QCheckBox("Play a sound")
+        duration_row.addWidget(self.notification_sound)
+        duration_row.addStretch(1)
+        card_layout.addLayout(duration_row)
+        self.confirm_clipboard = QCheckBox("Ask before sending clipboard or selected text")
+        card_layout.addWidget(self.confirm_clipboard)
         card_layout.addWidget(_divider())
         test_row = QHBoxLayout()
         test_notification = QPushButton("Show test notification")
@@ -367,6 +382,9 @@ class SettingsWindow(QDialog):
         self.test_button = QPushButton("Test API connection")
         self.test_button.clicked.connect(self.run_connection_test)
         test_row.addWidget(self.test_button)
+        self.model_button = QPushButton("Check models")
+        self.model_button.clicked.connect(self.check_models)
+        test_row.addWidget(self.model_button)
         self.test_status = QLabel("")
         self.test_status.setWordWrap(True)
         test_row.addWidget(self.test_status, 1)
@@ -493,6 +511,10 @@ class SettingsWindow(QDialog):
         clear_result.setObjectName("Danger")
         clear_result.clicked.connect(self._clear_result)
         actions.addWidget(clear_result)
+        clear_history = QPushButton("Clear result history")
+        clear_history.setObjectName("Danger")
+        clear_history.clicked.connect(self._clear_history)
+        actions.addWidget(clear_history)
         actions.addStretch(1)
         card_layout.addLayout(actions)
         card_layout.addWidget(_divider())
@@ -629,6 +651,9 @@ class SettingsWindow(QDialog):
             self.notifications.setChecked(config.general.enable_notifications)
             del blocker_a, blocker_b
             self.notification_style.setChecked(config.general.use_system_notifications)
+            self.notification_duration.setValue(config.general.notification_duration_seconds)
+            self.notification_sound.setChecked(config.general.notification_sound)
+            self.confirm_clipboard.setChecked(config.general.confirm_clipboard_input)
             self.minimize_tray.setChecked(config.general.minimize_to_tray)
             self.close_tray.setChecked(config.general.close_to_tray)
 
@@ -717,6 +742,9 @@ class SettingsWindow(QDialog):
                 "show_window_during_processing": self.show_during.isChecked(),
                 "enable_notifications": self.notifications.isChecked(),
                 "use_system_notifications": self.notification_style.isChecked(),
+                "notification_duration_seconds": self.notification_duration.value(),
+                "notification_sound": self.notification_sound.isChecked(),
+                "confirm_clipboard_input": self.confirm_clipboard.isChecked(),
                 "minimize_to_tray": self.minimize_tray.isChecked(),
                 "close_to_tray": self.close_tray.isChecked(),
             },
@@ -868,6 +896,10 @@ class SettingsWindow(QDialog):
         self._controller.clear_last_result()
         self.footer_status.setText("Last result cleared.")
 
+    def _clear_history(self) -> None:
+        self._controller.clear_result_history()
+        self.footer_status.setText("Session result history cleared.")
+
     def _open_data_folder(self) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._data_dir)))
 
@@ -924,6 +956,9 @@ class SettingsWindow(QDialog):
             self.launch_minimized.setChecked(config.general.launch_minimized)
             self.show_during.setChecked(config.general.show_window_during_processing)
             self.notification_style.setChecked(config.general.use_system_notifications)
+            self.notification_duration.setValue(config.general.notification_duration_seconds)
+            self.notification_sound.setChecked(config.general.notification_sound)
+            self.confirm_clipboard.setChecked(config.general.confirm_clipboard_input)
             self.minimize_tray.setChecked(config.general.minimize_to_tray)
             self.close_tray.setChecked(config.general.close_to_tray)
             index = self.log_level.findData(config.advanced.log_level)
@@ -998,6 +1033,51 @@ class SettingsWindow(QDialog):
         if worker is not None:
             worker.deleteLater()
 
+    def check_models(self) -> None:
+        if self._model_worker is not None:
+            return
+        try:
+            provider = self._collect_provider()
+        except (ValidationError, ValueError) as exc:
+            self.test_status.setStyleSheet("color: #f87171;")
+            self.test_status.setText(self._format_error(exc))
+            return
+        self.test_status.setStyleSheet(f"color: {MUTED};")
+        self.test_status.setText("Checking model list…")
+        self.model_button.setEnabled(False)
+        worker = ModelListWorker(provider, timeout=min(30.0, max(5.0, self.timeout.value())))
+        worker.models_ready.connect(self._on_models_ready)
+        worker.failed.connect(self._on_models_failed)
+        worker.finished.connect(self._on_models_finished)
+        self._model_worker = worker
+        worker.start()
+
+    def _on_models_ready(self, models: object) -> None:
+        model_list = list(models) if isinstance(models, (list, tuple)) else []
+        requested = self.model.text().strip()
+        if requested and requested in model_list:
+            self.test_status.setStyleSheet("color: #34d399;")
+            self.test_status.setText(f"Model available. {len(model_list)} models reported.")
+        elif (self.base_url.text().strip().lower().find(TOKEN_HARBOR_HOST) >= 0):
+            self.test_status.setStyleSheet("color: #f87171;")
+            self.test_status.setText(
+                f"Free model {TOKEN_HARBOR_MODEL} is not listed by the provider ({len(model_list)} models)."
+            )
+        else:
+            self.test_status.setStyleSheet("color: #f87171;")
+            self.test_status.setText(f"Configured model not listed ({len(model_list)} models reported).")
+
+    def _on_models_failed(self, message: str) -> None:
+        self.test_status.setStyleSheet("color: #f87171;")
+        self.test_status.setText(message)
+
+    def _on_models_finished(self) -> None:
+        worker = self._model_worker
+        self._model_worker = None
+        self.model_button.setEnabled(True)
+        if worker is not None:
+            worker.deleteLater()
+
     # -------------------------------------------------------------- lifecycle
     def show_window(self, tab: str | None = None) -> None:
         self._form_error = ""
@@ -1039,3 +1119,12 @@ class SettingsWindow(QDialog):
                 worker.wait(2500)
             except Exception:
                 log.exception("Could not stop the connection test worker")
+        model_worker = self._model_worker
+        self._model_worker = None
+        if model_worker is not None:
+            try:
+                if not model_worker.wait(2500):
+                    model_worker.terminate()
+                    model_worker.wait(1000)
+            except Exception:
+                log.exception("Could not stop the model list worker")
