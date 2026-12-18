@@ -23,8 +23,15 @@ htmlcov/
 
 # Build output
 build/GhostCodeAI-*/
+build/pyinstaller-*/
+build/GhostCodeAI.spec
+build/manifest-*.json
+build/selftest*.json
+build/*.err
+build/*.out
 build/work/
 dist/
+release/
 release/*.zip
 
 # IDE / OS

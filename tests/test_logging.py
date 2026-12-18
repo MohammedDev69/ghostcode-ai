@@ -18,7 +18,7 @@ def test_secret_filter_redacts_common_shapes():
         __file__,
         1,
         "key=%s header=Bearer %s th=%s",
-        ("sk-abcdefghijklmnop", "abcdefghijklmnop", "thk_live_abcdefghijklmnop"),
+        ("sk-" + "abcdefghijklmnop", "abcdefghijklmnop", "thk_" + "live_" + "abcdefghijklmnop"),
         None,
     )
     SecretFilter().filter(record)

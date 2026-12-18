@@ -141,15 +141,15 @@ def test_secret_resolution_missing(tmp_path, monkeypatch):
 def test_tokenharbor_key_is_never_written_to_config(tmp_path):
     manager = ConfigManager(tmp_path)
     config = AppConfig()
-    config.provider.api_key = "thk_live_should_never_be_saved"
+    config.provider.api_key = "fake_tokenharbor_key_for_test"
     manager.save(config)
     raw = (tmp_path / "config.json").read_text(encoding="utf-8")
-    assert "thk_live_should_never_be_saved" not in raw
+    assert "fake_tokenharbor_key_for_test" not in raw
     assert manager.load().provider.api_key == ""
 
 
 def test_worker_resolves_env_key_sends_only_free_model_and_reports_usage(qapp, monkeypatch):
-    monkeypatch.setenv("TOKEN_HARBOR_API_KEY", "thk_test_worker_key_value")
+    monkeypatch.setenv("TOKEN_HARBOR_API_KEY", "fake_tokenharbor_worker_key")
     captured: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -190,7 +190,7 @@ def test_worker_resolves_env_key_sends_only_free_model_and_reports_usage(qapp, m
     assert len(captured) == 1
     sent = captured[0]
     assert str(sent.url) == "https://tokenharbor.ai/v1/chat/completions"
-    assert sent.headers["Authorization"] == "Bearer thk_test_worker_key_value"
+    assert sent.headers["Authorization"] == "Bearer fake_tokenharbor_worker_key"
     payload = sent.content.decode("utf-8")
     assert f'"model":"{TOKEN_HARBOR_MODEL}"' in payload.replace(" ", "")
     assert "some-paid-model" not in payload
@@ -238,7 +238,7 @@ def test_worker_missing_tokenharbor_key_fails_before_http(qapp, tmp_path, monkey
 
 
 def test_wrong_model_is_rejected_before_any_request(qapp, monkeypatch):
-    monkeypatch.setenv("TOKEN_HARBOR_API_KEY", "thk_test_wrong_model_key")
+    monkeypatch.setenv("TOKEN_HARBOR_API_KEY", "fake_tokenharbor_wrong_model_key")
     called = []
     settings = _settings()
     settings.model = "paid-model"

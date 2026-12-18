@@ -22,7 +22,7 @@ GhostCode AI is a code generator and clipboard utility. It never executes genera
 - **Multiple input modes** — keyboard capture, clipboard, or auto-copied selection.
 - **Password-field awareness** through Windows UI Automation, plus a clipboard-only fallback.
 - **No telemetry**, no analytics, no third-party calls except your configured provider.
-- **Verified** with 220+ automated tests, including real Windows hotkey/clipboard/DPAPI tests, a live Token Harbor check, and an opt-in desktop end-to-end test.
+- **Verified** with 230+ automated tests, including real Windows hotkey/clipboard/DPAPI tests, a live Token Harbor check, and an opt-in desktop end-to-end test.
 
 ---
 
